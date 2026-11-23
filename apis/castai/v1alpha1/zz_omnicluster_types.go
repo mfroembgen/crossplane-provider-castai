@@ -56,31 +56,41 @@ type OmniClusterParameters struct {
 
 type StatusInitParameters struct {
 
-	// Version of the omni agent running on the cluster.
+	// Version of the omni agent running on the cluster. Required for VIRTUALNODE and omitted for NATIVE.
 	OmniAgentVersion *string `json:"omniAgentVersion,omitempty" tf:"omni_agent_version,omitempty"`
 
 	// Pod CIDR of the cluster.
 	PodCidr *string `json:"podCidr,omitempty" tf:"pod_cidr,omitempty"`
+
+	// Cluster registration mode: VIRTUALNODE or NATIVE. Omit to preserve VIRTUALNODE behavior.
+	ProvisioningMode *string `json:"provisioningMode,omitempty" tf:"provisioning_mode,omitempty"`
 }
 
 type StatusObservation struct {
 
-	// Version of the omni agent running on the cluster.
+	// Version of the omni agent running on the cluster. Required for VIRTUALNODE and omitted for NATIVE.
 	OmniAgentVersion *string `json:"omniAgentVersion,omitempty" tf:"omni_agent_version,omitempty"`
 
 	// Pod CIDR of the cluster.
 	PodCidr *string `json:"podCidr,omitempty" tf:"pod_cidr,omitempty"`
+
+	// Cluster registration mode: VIRTUALNODE or NATIVE. Omit to preserve VIRTUALNODE behavior.
+	ProvisioningMode *string `json:"provisioningMode,omitempty" tf:"provisioning_mode,omitempty"`
 }
 
 type StatusParameters struct {
 
-	// Version of the omni agent running on the cluster.
+	// Version of the omni agent running on the cluster. Required for VIRTUALNODE and omitted for NATIVE.
 	// +kubebuilder:validation:Optional
-	OmniAgentVersion *string `json:"omniAgentVersion" tf:"omni_agent_version,omitempty"`
+	OmniAgentVersion *string `json:"omniAgentVersion,omitempty" tf:"omni_agent_version,omitempty"`
 
 	// Pod CIDR of the cluster.
 	// +kubebuilder:validation:Optional
 	PodCidr *string `json:"podCidr" tf:"pod_cidr,omitempty"`
+
+	// Cluster registration mode: VIRTUALNODE or NATIVE. Omit to preserve VIRTUALNODE behavior.
+	// +kubebuilder:validation:Optional
+	ProvisioningMode *string `json:"provisioningMode,omitempty" tf:"provisioning_mode,omitempty"`
 }
 
 // OmniClusterSpec defines the desired state of OmniCluster

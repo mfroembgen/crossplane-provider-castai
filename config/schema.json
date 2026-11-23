@@ -2864,7 +2864,7 @@
               },
               "control_plane_mode": {
                 "type": "string",
-                "description": "The mode of control plane inside edge location. Valid values: DEDICATED, SHARED.",
+                "description": "The mode of control plane inside edge location. Valid values: DEDICATED, SHARED, NATIVE.",
                 "description_kind": "plain",
                 "optional": true,
                 "computed": true
@@ -3054,7 +3054,7 @@
                     }
                   },
                   "description_kind": "plain",
-                  "description": "Control plane configuration. Only valid when control_plane_mode is SHARED."
+                  "description": "Control plane configuration. Only valid when control_plane_mode is SHARED; must be unset for DEDICATED and NATIVE."
                 },
                 "nesting_mode": "single",
                 "min_items": 0,
@@ -3243,6 +3243,24 @@
               "networking": {
                 "block": {
                   "attributes": {
+                    "external_cidr": {
+                      "type": "string",
+                      "description": "External CIDR used by Liqo on the edge cluster. Defaults to 10.70.0.0/16 when omitted. Immutable after creation.",
+                      "description_kind": "plain",
+                      "optional": true
+                    },
+                    "pod_cidr": {
+                      "type": "string",
+                      "description": "Pod network range of the edge cluster. Defaults to the k0s default (10.244.0.0/16) when omitted. Immutable after creation.",
+                      "description_kind": "plain",
+                      "optional": true
+                    },
+                    "service_cidr": {
+                      "type": "string",
+                      "description": "Service network range of the edge cluster. Defaults to the k0s default (10.96.0.0/12) when omitted. Immutable after creation.",
+                      "description_kind": "plain",
+                      "optional": true
+                    },
                     "tunneled_cidrs": {
                       "type": [
                         "list",
@@ -3531,6 +3549,39 @@
               }
             },
             "description": "Retrieve EKS Cluster User ARN",
+            "description_kind": "plain"
+          }
+        },
+        "castai_enterprise_child_organization": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "create_time": {
+                "type": "string",
+                "description": "Time the child organization was created, in RFC3339 format.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "enterprise_id": {
+                "type": "string",
+                "description": "Enterprise organization ID.",
+                "description_kind": "plain",
+                "required": true
+              },
+              "id": {
+                "type": "string",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
+              "name": {
+                "type": "string",
+                "description": "Name of the child organization. Names must be unique within the enterprise; a duplicate name is rejected by the API. Renaming is done in place.",
+                "description_kind": "plain",
+                "required": true
+              }
+            },
+            "description": "CAST AI child organization under an enterprise organization. An organization that still has clusters cannot be destroyed until those clusters are removed. Users with an enterprise role are added to the new organization automatically. Import ID format: `<enterprise_id>/<child_org_id>`.",
             "description_kind": "plain"
           }
         },
@@ -6300,15 +6351,21 @@
                   "attributes": {
                     "omni_agent_version": {
                       "type": "string",
-                      "description": "Version of the omni agent running on the cluster.",
+                      "description": "Version of the omni agent running on the cluster. Required for VIRTUALNODE and omitted for NATIVE.",
                       "description_kind": "plain",
-                      "required": true
+                      "optional": true
                     },
                     "pod_cidr": {
                       "type": "string",
                       "description": "Pod CIDR of the cluster.",
                       "description_kind": "plain",
                       "required": true
+                    },
+                    "provisioning_mode": {
+                      "type": "string",
+                      "description": "Cluster registration mode: VIRTUALNODE or NATIVE. Omit to preserve VIRTUALNODE behavior.",
+                      "description_kind": "plain",
+                      "optional": true
                     }
                   },
                   "description_kind": "plain",
@@ -8158,11 +8215,44 @@
                 "description_kind": "plain",
                 "optional": true
               },
+              "block_invitations": {
+                "type": "bool",
+                "description": "When true, invitations sent by castai_organization_members are refused by the API. Managed only when explicitly set in configuration: a set value is enforced, an unset value mirrors the organization setting without producing a diff, and deleting the connection only resets the setting to false when the attribute is set.",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
+              "default_role_id": {
+                "type": "string",
+                "description": "ID of the default role (see the castai_role data source) assigned to new users signing up through this SSO connection. The value is validated against the organization's roles when set on create or update. Leave unset for no default role - new users then sign up without any permissions. When unset in configuration the attribute mirrors the server-side value: the provider neither enforces nor clears the role, because the SSO update API cannot remove an already-set default role.",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
               "email_domain": {
                 "type": "string",
                 "description": "Email domain of the connection",
                 "description_kind": "plain",
                 "required": true
+              },
+              "email_domain_validation": {
+                "type": [
+                  "list",
+                  [
+                    "object",
+                    {
+                      "domain": "string",
+                      "last_check_outcome": "string",
+                      "status": "string",
+                      "txt_record_name": "string",
+                      "txt_record_value": "string",
+                      "verified": "bool"
+                    }
+                  ]
+                ],
+                "description": "Verification state of the connection's claimed email domains. The verification record is returned by the API exactly once when it is issued: pending claims without a record get one issued automatically (via the regenerate-tokens endpoint) and it is persisted in state; already issued records are never rotated by the provider. For each pending domain, publish txt_record_name/txt_record_value as a DNS TXT record; CAST AI re-checks DNS automatically until the claim is verified.",
+                "description_kind": "plain",
+                "computed": true
               },
               "id": {
                 "type": "string",
@@ -8173,6 +8263,12 @@
               "name": {
                 "type": "string",
                 "description": "Connection name",
+                "description_kind": "plain",
+                "required": true
+              },
+              "organization_id": {
+                "type": "string",
+                "description": "CAST AI organization ID that owns this SSO connection. The organization settings endpoint is used to manage block_invitations.",
                 "description_kind": "plain",
                 "required": true
               },
@@ -8510,6 +8606,22 @@
                           }
                         },
                         "description": "Configures CPU pressure anomaly detection thresholds.",
+                        "description_kind": "plain"
+                      },
+                      "max_items": 1
+                    },
+                    "infinite_memory_scaling": {
+                      "nesting_mode": "list",
+                      "block": {
+                        "attributes": {
+                          "enabled": {
+                            "type": "bool",
+                            "description": "Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.",
+                            "description_kind": "plain",
+                            "optional": true
+                          }
+                        },
+                        "description": "Configures the infinite memory scaling detector. When enabled, the detection is performed for workloads using this scaling policy. Omitting the block leaves the setting to the API default; set enabled = false to opt out explicitly.",
                         "description_kind": "plain"
                       },
                       "max_items": 1
@@ -8892,6 +9004,213 @@
                   "description": "Configuration for converting existing HPAs when VPA is the sole optimization. If HPA management is enabled, it takes precedence over this setting.",
                   "description_kind": "plain"
                 }
+              },
+              "hpa_settings": {
+                "nesting_mode": "list",
+                "block": {
+                  "attributes": {
+                    "management_option": {
+                      "type": "string",
+                      "description": "Defines whether CAST AI observes or manages horizontal pod autoscaling.",
+                      "description_kind": "plain",
+                      "required": true
+                    },
+                    "take_ownership": {
+                      "type": "bool",
+                      "description": "Allows CAST AI to take ownership of eligible existing HPAs.",
+                      "description_kind": "plain",
+                      "required": true
+                    }
+                  },
+                  "block_types": {
+                    "native_hpa_spec": {
+                      "nesting_mode": "list",
+                      "block": {
+                        "attributes": {
+                          "max_replicas": {
+                            "type": "number",
+                            "description": "Maximum number of replicas, from 1 through 2147483647.",
+                            "description_kind": "plain",
+                            "required": true
+                          },
+                          "min_replicas": {
+                            "type": "number",
+                            "description": "Minimum number of replicas, from 0 through 2147483647. Must be less than or equal to max_replicas.",
+                            "description_kind": "plain",
+                            "required": true
+                          }
+                        },
+                        "block_types": {
+                          "behavior": {
+                            "nesting_mode": "list",
+                            "block": {
+                              "block_types": {
+                                "scale_down": {
+                                  "nesting_mode": "list",
+                                  "block": {
+                                    "attributes": {
+                                      "select_policy": {
+                                        "type": "string",
+                                        "description_kind": "plain",
+                                        "optional": true
+                                      },
+                                      "stabilization_window_seconds": {
+                                        "type": "number",
+                                        "description": "Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scale_up and 300 for scale_down.",
+                                        "description_kind": "plain",
+                                        "optional": true
+                                      }
+                                    },
+                                    "block_types": {
+                                      "policies": {
+                                        "nesting_mode": "list",
+                                        "block": {
+                                          "attributes": {
+                                            "period_seconds": {
+                                              "type": "number",
+                                              "description": "Scaling policy period in seconds, from 1 through 1800.",
+                                              "description_kind": "plain",
+                                              "required": true
+                                            },
+                                            "type": {
+                                              "type": "string",
+                                              "description_kind": "plain",
+                                              "required": true
+                                            },
+                                            "value": {
+                                              "type": "number",
+                                              "description": "Scaling policy value, from 1 through 2147483647.",
+                                              "description_kind": "plain",
+                                              "required": true
+                                            }
+                                          },
+                                          "description_kind": "plain"
+                                        }
+                                      }
+                                    },
+                                    "description_kind": "plain"
+                                  },
+                                  "max_items": 1
+                                },
+                                "scale_up": {
+                                  "nesting_mode": "list",
+                                  "block": {
+                                    "attributes": {
+                                      "select_policy": {
+                                        "type": "string",
+                                        "description_kind": "plain",
+                                        "optional": true
+                                      },
+                                      "stabilization_window_seconds": {
+                                        "type": "number",
+                                        "description": "Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scale_up and 300 for scale_down.",
+                                        "description_kind": "plain",
+                                        "optional": true
+                                      }
+                                    },
+                                    "block_types": {
+                                      "policies": {
+                                        "nesting_mode": "list",
+                                        "block": {
+                                          "attributes": {
+                                            "period_seconds": {
+                                              "type": "number",
+                                              "description": "Scaling policy period in seconds, from 1 through 1800.",
+                                              "description_kind": "plain",
+                                              "required": true
+                                            },
+                                            "type": {
+                                              "type": "string",
+                                              "description_kind": "plain",
+                                              "required": true
+                                            },
+                                            "value": {
+                                              "type": "number",
+                                              "description": "Scaling policy value, from 1 through 2147483647.",
+                                              "description_kind": "plain",
+                                              "required": true
+                                            }
+                                          },
+                                          "description_kind": "plain"
+                                        }
+                                      }
+                                    },
+                                    "description_kind": "plain"
+                                  },
+                                  "max_items": 1
+                                }
+                              },
+                              "description": "Scaling behavior. Specify at least one of scale_up or scale_down when this block is present. Updates keep the live HPA tolerance for retained directions. Terraform cannot set or reset HPA tolerance.",
+                              "description_kind": "plain"
+                            },
+                            "max_items": 1
+                          },
+                          "metrics": {
+                            "nesting_mode": "list",
+                            "block": {
+                              "attributes": {
+                                "type": {
+                                  "type": "string",
+                                  "description_kind": "plain",
+                                  "required": true
+                                }
+                              },
+                              "block_types": {
+                                "resource": {
+                                  "nesting_mode": "list",
+                                  "block": {
+                                    "attributes": {
+                                      "name": {
+                                        "type": "string",
+                                        "description_kind": "plain",
+                                        "required": true
+                                      }
+                                    },
+                                    "block_types": {
+                                      "target": {
+                                        "nesting_mode": "list",
+                                        "block": {
+                                          "attributes": {
+                                            "type": {
+                                              "type": "string",
+                                              "description_kind": "plain",
+                                              "required": true
+                                            },
+                                            "value": {
+                                              "type": "string",
+                                              "description_kind": "plain",
+                                              "required": true
+                                            }
+                                          },
+                                          "description_kind": "plain"
+                                        },
+                                        "min_items": 1,
+                                        "max_items": 1
+                                      }
+                                    },
+                                    "description_kind": "plain"
+                                  },
+                                  "min_items": 1,
+                                  "max_items": 1
+                                }
+                              },
+                              "description": "Resource utilization metrics used by the HPA.",
+                              "description_kind": "plain"
+                            },
+                            "min_items": 1
+                          }
+                        },
+                        "description": "Native Kubernetes HPA specification.",
+                        "description_kind": "plain"
+                      },
+                      "min_items": 1,
+                      "max_items": 1
+                    }
+                  },
+                  "description": "Configures native Kubernetes horizontal pod autoscaling for workloads using this policy.",
+                  "description_kind": "plain"
+                },
+                "max_items": 1
               },
               "jvm": {
                 "nesting_mode": "list",
@@ -9672,6 +9991,56 @@
             "description_kind": "plain"
           }
         },
+        "castai_enterprise_child_organization": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "counters": {
+                "type": [
+                  "list",
+                  [
+                    "object",
+                    {
+                      "clusters": "number",
+                      "groups": "number",
+                      "role_bindings": "number",
+                      "users": "number"
+                    }
+                  ]
+                ],
+                "description": "Number of objects associated with the child organization.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "create_time": {
+                "type": "string",
+                "description": "Time the child organization was created, in RFC3339 format.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "enterprise_id": {
+                "type": "string",
+                "description": "Enterprise organization ID.",
+                "description_kind": "plain",
+                "required": true
+              },
+              "id": {
+                "type": "string",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
+              "name": {
+                "type": "string",
+                "description": "Exact name of the child organization. Names are unique within an enterprise.",
+                "description_kind": "plain",
+                "required": true
+              }
+            },
+            "description": "Looks up a child organization of a CAST AI enterprise organization by its exact name.",
+            "description_kind": "plain"
+          }
+        },
         "castai_gke_user_policies": {
           "version": 0,
           "block": {
@@ -10022,6 +10391,176 @@
             "description_kind": "plain"
           }
         },
+        "castai_organization_group": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "description": {
+                "type": "string",
+                "description": "Group description.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "id": {
+                "type": "string",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
+              "managed_by": {
+                "type": "string",
+                "description": "How the group is managed: console, terraform, idp-sync or sso-default; empty for legacy groups.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "name": {
+                "type": "string",
+                "description": "Exact, case-sensitive name of the group to look up.",
+                "description_kind": "plain",
+                "required": true
+              },
+              "organization_id": {
+                "type": "string",
+                "description": "Cast AI organization ID.",
+                "description_kind": "plain",
+                "required": true
+              },
+              "sso_provider": {
+                "type": "string",
+                "description": "SSO connection that owns the group, when the group is provisioned by SSO/SCIM.",
+                "description_kind": "plain",
+                "computed": true
+              }
+            },
+            "description": "Looks up a single group in a Cast AI organization by its exact, case-sensitive name. Useful for resolving SCIM-synced group UUIDs for castai_role_bindings without hardcoding them. The data source errors if no group with the given name exists.",
+            "description_kind": "plain"
+          }
+        },
+        "castai_organization_groups": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "groups": {
+                "type": [
+                  "list",
+                  [
+                    "object",
+                    {
+                      "description": "string",
+                      "id": "string",
+                      "managed_by": "string",
+                      "name": "string",
+                      "sso_provider": "string"
+                    }
+                  ]
+                ],
+                "description": "List of groups matching the filters. Empty when nothing matches; this is not an error.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "id": {
+                "type": "string",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
+              "managed_by": {
+                "type": [
+                  "list",
+                  "string"
+                ],
+                "description": "Server-side filter by how the groups are managed. One or more of: console, terraform, idp-sync, sso-default. Unset returns all groups.",
+                "description_kind": "plain",
+                "optional": true
+              },
+              "organization_id": {
+                "type": "string",
+                "description": "Cast AI organization ID.",
+                "description_kind": "plain",
+                "required": true
+              }
+            },
+            "description": "Lists groups in a Cast AI organization, e.g. SCIM-synced groups created by the IdP that never enter Terraform state. To look up a single group by its exact name, use the castai_organization_group data source.",
+            "description_kind": "plain"
+          }
+        },
+        "castai_organization_users": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "auth_provider": {
+                "type": "string",
+                "description": "Client-side filter by auth provider label (the SSO connection the identity comes from), exactly as returned in the user payload.",
+                "description_kind": "plain",
+                "optional": true
+              },
+              "email": {
+                "type": "string",
+                "description": "Client-side, case-insensitive filter by user email. A single email can map to several identities, so this can still match multiple users.",
+                "description_kind": "plain",
+                "optional": true
+              },
+              "id": {
+                "type": "string",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
+              "include_groups": {
+                "type": "bool",
+                "description": "Server-side flag controlling whether group memberships are fetched and exposed in group_ids. Defaults to true.",
+                "description_kind": "plain",
+                "optional": true
+              },
+              "organization_id": {
+                "type": "string",
+                "description": "Cast AI organization ID.",
+                "description_kind": "plain",
+                "required": true
+              },
+              "role_ids": {
+                "type": [
+                  "list",
+                  "string"
+                ],
+                "description": "Server-side filter by role IDs; only members holding any of the listed roles are returned.",
+                "description_kind": "plain",
+                "optional": true
+              },
+              "scim_active": {
+                "type": "bool",
+                "description": "Client-side filter for users managed by SCIM provisioning. Only an explicitly set value filters; when the attribute is absent from the configuration no filtering happens.",
+                "description_kind": "plain",
+                "optional": true
+              },
+              "users": {
+                "type": [
+                  "list",
+                  [
+                    "object",
+                    {
+                      "auth_provider": "string",
+                      "email": "string",
+                      "group_ids": [
+                        "list",
+                        "string"
+                      ],
+                      "id": "string",
+                      "name": "string",
+                      "scim_active": "bool",
+                      "username": "string"
+                    }
+                  ]
+                ],
+                "description": "List of users matching the filters, ordered by user ID. Empty when nothing matches; this is not an error.",
+                "description_kind": "plain",
+                "computed": true
+              }
+            },
+            "description": "Lists users that are members of a Cast AI organization. The API has no email filter and one email can map to several identities (e.g. a password login and an SSO login), so filters are applied client-side and a lookup can return multiple users; pair it with a lifecycle precondition when a single subject id is needed, e.g. for castai_role_bindings.",
+            "description_kind": "plain"
+          }
+        },
         "castai_rebalancing_schedule": {
           "version": 0,
           "block": {
@@ -10268,6 +10807,138 @@
             "description_kind": "plain"
           }
         },
+        "castai_service_account": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "access_model": {
+                "type": "string",
+                "description": "How the service account gets its permissions: ACCESS_MODEL_ROLE_BASED or ACCESS_MODEL_FINE_GRAINED.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "author": {
+                "type": [
+                  "list",
+                  [
+                    "object",
+                    {
+                      "email": "string",
+                      "id": "string",
+                      "kind": "string"
+                    }
+                  ]
+                ],
+                "description": "Author of the service account.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "created_at": {
+                "type": "string",
+                "description": "Creation timestamp (RFC3339), empty when unknown.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "description": {
+                "type": "string",
+                "description": "Service account description.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "email": {
+                "type": "string",
+                "description": "Email of the service account.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "id": {
+                "type": "string",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
+              "keys_count": {
+                "type": "number",
+                "description": "Number of keys associated with the service account.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "managed_by": {
+                "type": "string",
+                "description": "How the service account was created, e.g. console or terraform.",
+                "description_kind": "plain",
+                "computed": true
+              },
+              "name": {
+                "type": "string",
+                "description": "Exact, case-sensitive name of the service account to look up.",
+                "description_kind": "plain",
+                "required": true
+              },
+              "organization_id": {
+                "type": "string",
+                "description": "Cast AI organization ID.",
+                "description_kind": "plain",
+                "required": true
+              }
+            },
+            "description": "Looks up a single service account in a Cast AI organization by its exact, case-sensitive name, including ones created through the console. The resolved ID is the subject id for castai_role_bindings without hardcoding it. The data source errors if no service account with the given name exists.",
+            "description_kind": "plain"
+          }
+        },
+        "castai_service_accounts": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "id": {
+                "type": "string",
+                "description_kind": "plain",
+                "optional": true,
+                "computed": true
+              },
+              "organization_id": {
+                "type": "string",
+                "description": "Cast AI organization ID.",
+                "description_kind": "plain",
+                "required": true
+              },
+              "service_accounts": {
+                "type": [
+                  "list",
+                  [
+                    "object",
+                    {
+                      "access_model": "string",
+                      "author": [
+                        "list",
+                        [
+                          "object",
+                          {
+                            "email": "string",
+                            "id": "string",
+                            "kind": "string"
+                          }
+                        ]
+                      ],
+                      "created_at": "string",
+                      "description": "string",
+                      "email": "string",
+                      "id": "string",
+                      "keys_count": "number",
+                      "managed_by": "string",
+                      "name": "string"
+                    }
+                  ]
+                ],
+                "description": "List of service accounts in the organization, ordered by ID. Empty when there are none; this is not an error.",
+                "description_kind": "plain",
+                "computed": true
+              }
+            },
+            "description": "Lists service accounts in a Cast AI organization, including ones created through the console. To look up a single service account by its exact name, use the castai_service_account data source.",
+            "description_kind": "plain"
+          }
+        },
         "castai_workload_scaling_policies": {
           "version": 0,
           "block": {
@@ -10333,6 +11004,15 @@
                           {
                             "cpu_stall_threshold_percentage": "number",
                             "min_pressured_pod_percentage": "number"
+                          }
+                        ]
+                      ],
+                      "infinite_memory_scaling": [
+                        "list",
+                        [
+                          "object",
+                          {
+                            "enabled": "bool"
                           }
                         ]
                       ]
@@ -10567,6 +11247,109 @@
                 "description_kind": "plain",
                 "computed": true
               },
+              "hpa_settings": {
+                "type": [
+                  "list",
+                  [
+                    "object",
+                    {
+                      "management_option": "string",
+                      "native_hpa_spec": [
+                        "list",
+                        [
+                          "object",
+                          {
+                            "behavior": [
+                              "list",
+                              [
+                                "object",
+                                {
+                                  "scale_down": [
+                                    "list",
+                                    [
+                                      "object",
+                                      {
+                                        "policies": [
+                                          "list",
+                                          [
+                                            "object",
+                                            {
+                                              "period_seconds": "number",
+                                              "type": "string",
+                                              "value": "number"
+                                            }
+                                          ]
+                                        ],
+                                        "select_policy": "string",
+                                        "stabilization_window_seconds": "number"
+                                      }
+                                    ]
+                                  ],
+                                  "scale_up": [
+                                    "list",
+                                    [
+                                      "object",
+                                      {
+                                        "policies": [
+                                          "list",
+                                          [
+                                            "object",
+                                            {
+                                              "period_seconds": "number",
+                                              "type": "string",
+                                              "value": "number"
+                                            }
+                                          ]
+                                        ],
+                                        "select_policy": "string",
+                                        "stabilization_window_seconds": "number"
+                                      }
+                                    ]
+                                  ]
+                                }
+                              ]
+                            ],
+                            "max_replicas": "number",
+                            "metrics": [
+                              "list",
+                              [
+                                "object",
+                                {
+                                  "resource": [
+                                    "list",
+                                    [
+                                      "object",
+                                      {
+                                        "name": "string",
+                                        "target": [
+                                          "list",
+                                          [
+                                            "object",
+                                            {
+                                              "type": "string",
+                                              "value": "string"
+                                            }
+                                          ]
+                                        ]
+                                      }
+                                    ]
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
+                            ],
+                            "min_replicas": "number"
+                          }
+                        ]
+                      ],
+                      "take_ownership": "bool"
+                    }
+                  ]
+                ],
+                "description": "Configures native Kubernetes horizontal pod autoscaling for workloads using this policy.",
+                "description_kind": "plain",
+                "computed": true
+              },
               "id": {
                 "type": "string",
                 "description_kind": "plain",
@@ -10792,7 +11575,7 @@
                 "computed": true
               }
             },
-            "description": "Fetches a single workload scaling policy by id or name, including system (read-only) policies. Returns the full policy definition, which can be used as a template for defining custom policies without keeping policy definitions as static code.",
+            "description": "Fetches a workload scaling policy by ID or name, including read-only policies.\n\nUse its settings as a template. The new policy does not inherit custom HPA tolerance.\n\nReads fail for HPA metrics other than RESOURCE metrics with UTILIZATION targets.",
             "description_kind": "plain"
           }
         },

@@ -97,6 +97,19 @@ spec:
                                 type: number
                             type: object
                           type: array
+                        infiniteMemoryScaling:
+                          description: |-
+                            (Block List, Max: 1) Configures the infinite memory scaling detector. When enabled, the detection is performed for workloads using this scaling policy. Omitting the block leaves the setting to the API default; set enabled = false to opt out explicitly. (see below for nested schema)
+                            Configures the infinite memory scaling detector. When enabled, the detection is performed for workloads using this scaling policy. Omitting the block leaves the setting to the API default; set enabled = false to opt out explicitly.
+                          items:
+                            properties:
+                              enabled:
+                                description: |-
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
+                                  Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
+                                type: boolean
+                            type: object
+                          type: array
                       type: object
                     type: array
                   antiAffinity:
@@ -448,6 +461,158 @@ spec:
                           type: string
                       type: object
                     type: array
+                  hpaSettings:
+                    description: |-
+                      (Block List, Max: 1) Configures native Kubernetes horizontal pod autoscaling for workloads using this policy. (see below for nested schema)
+                      Configures native Kubernetes horizontal pod autoscaling for workloads using this policy.
+                    items:
+                      properties:
+                        managementOption:
+                          description: |-
+                            (String) Defines possible options for workload management.
+                            Defines whether CAST AI observes or manages horizontal pod autoscaling.
+                          type: string
+                        nativeHpaSpec:
+                          description: |-
+                            (Block List, Min: 1, Max: 1) Native Kubernetes HPA specification. (see below for nested schema)
+                            Native Kubernetes HPA specification.
+                          items:
+                            properties:
+                              behavior:
+                                description: |-
+                                  (Block List, Max: 1) Scaling behavior. Specify at least one of scaleUp or scaleDown when this block is present. Updates keep the live HPA tolerance for retained directions. (see below for nested schema)
+                                  Scaling behavior. Specify at least one of scaleUp or scaleDown when this block is present. Updates keep the live HPA tolerance for retained directions.
+                                items:
+                                  properties:
+                                    scaleDown:
+                                      description: '(Block List, Max: 1) (see below
+                                        for nested schema)'
+                                      items:
+                                        properties:
+                                          policies:
+                                            description: (Block List) (see below for
+                                              nested schema)
+                                            items:
+                                              properties:
+                                                periodSeconds:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy period in seconds, from 1 through 1800.
+                                                  type: number
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy value, from 1 through 2147483647.
+                                                  type: number
+                                              type: object
+                                            type: array
+                                          selectPolicy:
+                                            description: (String)
+                                            type: string
+                                          stabilizationWindowSeconds:
+                                            description: |-
+                                              (Number) Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                              Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                            type: number
+                                        type: object
+                                      type: array
+                                    scaleUp:
+                                      description: '(Block List, Max: 1) (see below
+                                        for nested schema)'
+                                      items:
+                                        properties:
+                                          policies:
+                                            description: (Block List) (see below for
+                                              nested schema)
+                                            items:
+                                              properties:
+                                                periodSeconds:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy period in seconds, from 1 through 1800.
+                                                  type: number
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy value, from 1 through 2147483647.
+                                                  type: number
+                                              type: object
+                                            type: array
+                                          selectPolicy:
+                                            description: (String)
+                                            type: string
+                                          stabilizationWindowSeconds:
+                                            description: |-
+                                              (Number) Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                              Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                            type: number
+                                        type: object
+                                      type: array
+                                  type: object
+                                type: array
+                              maxReplicas:
+                                description: |-
+                                  (Number) Maximum number of replicas, from 1 through 2147483647.
+                                  Maximum number of replicas, from 1 through 2147483647.
+                                type: number
+                              metrics:
+                                description: |-
+                                  (Block List, Min: 1) Resource utilization metrics used by the HPA. (see below for nested schema)
+                                  Resource utilization metrics used by the HPA.
+                                items:
+                                  properties:
+                                    resource:
+                                      description: '(Block List, Min: 1, Max: 1) (see
+                                        below for nested schema)'
+                                      items:
+                                        properties:
+                                          name:
+                                            description: (String) Scaling policy name
+                                            type: string
+                                          target:
+                                            description: '(Block List, Min: 1, Max:
+                                              1) (see below for nested schema)'
+                                            items:
+                                              properties:
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: (String)
+                                                  type: string
+                                              type: object
+                                            type: array
+                                        type: object
+                                      type: array
+                                    type:
+                                      description: (String) Defines apply theshold
+                                        strategy type.
+                                      type: string
+                                  type: object
+                                type: array
+                              minReplicas:
+                                description: |-
+                                  (Number) Minimum number of replicas, from 0 through 2147483647. Must be less than or equal to maxReplicas.
+                                  Minimum number of replicas, from 0 through 2147483647. Must be less than or equal to maxReplicas.
+                                type: number
+                            type: object
+                          type: array
+                        takeOwnership:
+                          description: |-
+                            (Boolean) Allows CAST AI to take ownership of eligible existing HPAs.
+                            Allows CAST AI to take ownership of eligible existing HPAs.
+                          type: boolean
+                      type: object
+                    type: array
                   jvm:
                     description: |-
                       (Block List, Max: 1) JVM optimization settings. (see below for nested schema)
@@ -689,7 +854,7 @@ spec:
                             properties:
                               enabled:
                                 description: |-
-                                  (Boolean) Defines if predictive scaling is enabled for resource.
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
                                   Defines if predictive scaling is enabled for resource.
                                 type: boolean
                             type: object
@@ -732,9 +897,7 @@ spec:
                       properties:
                         periodSeconds:
                           description: |-
-                            (Number) Defines the duration (in seconds) during which elevated resource usage is expected at startup.
-                            When set, recommendations will be adjusted to disregard resource spikes within this period.
-                            If not specified, the workload will receive standard recommendations without startup considerations.
+                            (Number)
                             Defines the duration (in seconds) during which elevated resource usage is expected at startup.
                             When set, recommendations will be adjusted to disregard resource spikes within this period.
                             If not specified, the workload will receive standard recommendations without startup considerations.
@@ -747,7 +910,7 @@ spec:
                             properties:
                               enabled:
                                 description: |-
-                                  (Boolean) Defines if predictive scaling is enabled for resource.
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
                                   Defines whether two-phase recommendations are enabled during startup.
                                 type: boolean
                               requestsOnStartup:
@@ -810,6 +973,19 @@ spec:
                                 type: number
                             type: object
                           type: array
+                        infiniteMemoryScaling:
+                          description: |-
+                            (Block List, Max: 1) Configures the infinite memory scaling detector. When enabled, the detection is performed for workloads using this scaling policy. Omitting the block leaves the setting to the API default; set enabled = false to opt out explicitly. (see below for nested schema)
+                            Configures the infinite memory scaling detector. When enabled, the detection is performed for workloads using this scaling policy. Omitting the block leaves the setting to the API default; set enabled = false to opt out explicitly.
+                          items:
+                            properties:
+                              enabled:
+                                description: |-
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
+                                  Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
+                                type: boolean
+                            type: object
+                          type: array
                       type: object
                     type: array
                   antiAffinity:
@@ -1161,6 +1337,158 @@ spec:
                           type: string
                       type: object
                     type: array
+                  hpaSettings:
+                    description: |-
+                      (Block List, Max: 1) Configures native Kubernetes horizontal pod autoscaling for workloads using this policy. (see below for nested schema)
+                      Configures native Kubernetes horizontal pod autoscaling for workloads using this policy.
+                    items:
+                      properties:
+                        managementOption:
+                          description: |-
+                            (String) Defines possible options for workload management.
+                            Defines whether CAST AI observes or manages horizontal pod autoscaling.
+                          type: string
+                        nativeHpaSpec:
+                          description: |-
+                            (Block List, Min: 1, Max: 1) Native Kubernetes HPA specification. (see below for nested schema)
+                            Native Kubernetes HPA specification.
+                          items:
+                            properties:
+                              behavior:
+                                description: |-
+                                  (Block List, Max: 1) Scaling behavior. Specify at least one of scaleUp or scaleDown when this block is present. Updates keep the live HPA tolerance for retained directions. (see below for nested schema)
+                                  Scaling behavior. Specify at least one of scaleUp or scaleDown when this block is present. Updates keep the live HPA tolerance for retained directions.
+                                items:
+                                  properties:
+                                    scaleDown:
+                                      description: '(Block List, Max: 1) (see below
+                                        for nested schema)'
+                                      items:
+                                        properties:
+                                          policies:
+                                            description: (Block List) (see below for
+                                              nested schema)
+                                            items:
+                                              properties:
+                                                periodSeconds:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy period in seconds, from 1 through 1800.
+                                                  type: number
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy value, from 1 through 2147483647.
+                                                  type: number
+                                              type: object
+                                            type: array
+                                          selectPolicy:
+                                            description: (String)
+                                            type: string
+                                          stabilizationWindowSeconds:
+                                            description: |-
+                                              (Number) Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                              Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                            type: number
+                                        type: object
+                                      type: array
+                                    scaleUp:
+                                      description: '(Block List, Max: 1) (see below
+                                        for nested schema)'
+                                      items:
+                                        properties:
+                                          policies:
+                                            description: (Block List) (see below for
+                                              nested schema)
+                                            items:
+                                              properties:
+                                                periodSeconds:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy period in seconds, from 1 through 1800.
+                                                  type: number
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy value, from 1 through 2147483647.
+                                                  type: number
+                                              type: object
+                                            type: array
+                                          selectPolicy:
+                                            description: (String)
+                                            type: string
+                                          stabilizationWindowSeconds:
+                                            description: |-
+                                              (Number) Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                              Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                            type: number
+                                        type: object
+                                      type: array
+                                  type: object
+                                type: array
+                              maxReplicas:
+                                description: |-
+                                  (Number) Maximum number of replicas, from 1 through 2147483647.
+                                  Maximum number of replicas, from 1 through 2147483647.
+                                type: number
+                              metrics:
+                                description: |-
+                                  (Block List, Min: 1) Resource utilization metrics used by the HPA. (see below for nested schema)
+                                  Resource utilization metrics used by the HPA.
+                                items:
+                                  properties:
+                                    resource:
+                                      description: '(Block List, Min: 1, Max: 1) (see
+                                        below for nested schema)'
+                                      items:
+                                        properties:
+                                          name:
+                                            description: (String) Scaling policy name
+                                            type: string
+                                          target:
+                                            description: '(Block List, Min: 1, Max:
+                                              1) (see below for nested schema)'
+                                            items:
+                                              properties:
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: (String)
+                                                  type: string
+                                              type: object
+                                            type: array
+                                        type: object
+                                      type: array
+                                    type:
+                                      description: (String) Defines apply theshold
+                                        strategy type.
+                                      type: string
+                                  type: object
+                                type: array
+                              minReplicas:
+                                description: |-
+                                  (Number) Minimum number of replicas, from 0 through 2147483647. Must be less than or equal to maxReplicas.
+                                  Minimum number of replicas, from 0 through 2147483647. Must be less than or equal to maxReplicas.
+                                type: number
+                            type: object
+                          type: array
+                        takeOwnership:
+                          description: |-
+                            (Boolean) Allows CAST AI to take ownership of eligible existing HPAs.
+                            Allows CAST AI to take ownership of eligible existing HPAs.
+                          type: boolean
+                      type: object
+                    type: array
                   jvm:
                     description: |-
                       (Block List, Max: 1) JVM optimization settings. (see below for nested schema)
@@ -1402,7 +1730,7 @@ spec:
                             properties:
                               enabled:
                                 description: |-
-                                  (Boolean) Defines if predictive scaling is enabled for resource.
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
                                   Defines if predictive scaling is enabled for resource.
                                 type: boolean
                             type: object
@@ -1445,9 +1773,7 @@ spec:
                       properties:
                         periodSeconds:
                           description: |-
-                            (Number) Defines the duration (in seconds) during which elevated resource usage is expected at startup.
-                            When set, recommendations will be adjusted to disregard resource spikes within this period.
-                            If not specified, the workload will receive standard recommendations without startup considerations.
+                            (Number)
                             Defines the duration (in seconds) during which elevated resource usage is expected at startup.
                             When set, recommendations will be adjusted to disregard resource spikes within this period.
                             If not specified, the workload will receive standard recommendations without startup considerations.
@@ -1460,7 +1786,7 @@ spec:
                             properties:
                               enabled:
                                 description: |-
-                                  (Boolean) Defines if predictive scaling is enabled for resource.
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
                                   Defines whether two-phase recommendations are enabled during startup.
                                 type: boolean
                               requestsOnStartup:
@@ -1707,6 +2033,19 @@ spec:
                                 type: number
                             type: object
                           type: array
+                        infiniteMemoryScaling:
+                          description: |-
+                            (Block List, Max: 1) Configures the infinite memory scaling detector. When enabled, the detection is performed for workloads using this scaling policy. Omitting the block leaves the setting to the API default; set enabled = false to opt out explicitly. (see below for nested schema)
+                            Configures the infinite memory scaling detector. When enabled, the detection is performed for workloads using this scaling policy. Omitting the block leaves the setting to the API default; set enabled = false to opt out explicitly.
+                          items:
+                            properties:
+                              enabled:
+                                description: |-
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
+                                  Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
+                                type: boolean
+                            type: object
+                          type: array
                       type: object
                     type: array
                   antiAffinity:
@@ -2058,6 +2397,158 @@ spec:
                           type: string
                       type: object
                     type: array
+                  hpaSettings:
+                    description: |-
+                      (Block List, Max: 1) Configures native Kubernetes horizontal pod autoscaling for workloads using this policy. (see below for nested schema)
+                      Configures native Kubernetes horizontal pod autoscaling for workloads using this policy.
+                    items:
+                      properties:
+                        managementOption:
+                          description: |-
+                            (String) Defines possible options for workload management.
+                            Defines whether CAST AI observes or manages horizontal pod autoscaling.
+                          type: string
+                        nativeHpaSpec:
+                          description: |-
+                            (Block List, Min: 1, Max: 1) Native Kubernetes HPA specification. (see below for nested schema)
+                            Native Kubernetes HPA specification.
+                          items:
+                            properties:
+                              behavior:
+                                description: |-
+                                  (Block List, Max: 1) Scaling behavior. Specify at least one of scaleUp or scaleDown when this block is present. Updates keep the live HPA tolerance for retained directions. (see below for nested schema)
+                                  Scaling behavior. Specify at least one of scaleUp or scaleDown when this block is present. Updates keep the live HPA tolerance for retained directions.
+                                items:
+                                  properties:
+                                    scaleDown:
+                                      description: '(Block List, Max: 1) (see below
+                                        for nested schema)'
+                                      items:
+                                        properties:
+                                          policies:
+                                            description: (Block List) (see below for
+                                              nested schema)
+                                            items:
+                                              properties:
+                                                periodSeconds:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy period in seconds, from 1 through 1800.
+                                                  type: number
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy value, from 1 through 2147483647.
+                                                  type: number
+                                              type: object
+                                            type: array
+                                          selectPolicy:
+                                            description: (String)
+                                            type: string
+                                          stabilizationWindowSeconds:
+                                            description: |-
+                                              (Number) Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                              Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                            type: number
+                                        type: object
+                                      type: array
+                                    scaleUp:
+                                      description: '(Block List, Max: 1) (see below
+                                        for nested schema)'
+                                      items:
+                                        properties:
+                                          policies:
+                                            description: (Block List) (see below for
+                                              nested schema)
+                                            items:
+                                              properties:
+                                                periodSeconds:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy period in seconds, from 1 through 1800.
+                                                  type: number
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: |-
+                                                    (Number)
+                                                    Scaling policy value, from 1 through 2147483647.
+                                                  type: number
+                                              type: object
+                                            type: array
+                                          selectPolicy:
+                                            description: (String)
+                                            type: string
+                                          stabilizationWindowSeconds:
+                                            description: |-
+                                              (Number) Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                              Stabilization window in seconds, from 0 through 3600. Defaults to 0 for scaleUp and 300 for scaleDown.
+                                            type: number
+                                        type: object
+                                      type: array
+                                  type: object
+                                type: array
+                              maxReplicas:
+                                description: |-
+                                  (Number) Maximum number of replicas, from 1 through 2147483647.
+                                  Maximum number of replicas, from 1 through 2147483647.
+                                type: number
+                              metrics:
+                                description: |-
+                                  (Block List, Min: 1) Resource utilization metrics used by the HPA. (see below for nested schema)
+                                  Resource utilization metrics used by the HPA.
+                                items:
+                                  properties:
+                                    resource:
+                                      description: '(Block List, Min: 1, Max: 1) (see
+                                        below for nested schema)'
+                                      items:
+                                        properties:
+                                          name:
+                                            description: (String) Scaling policy name
+                                            type: string
+                                          target:
+                                            description: '(Block List, Min: 1, Max:
+                                              1) (see below for nested schema)'
+                                            items:
+                                              properties:
+                                                type:
+                                                  description: (String) Defines apply
+                                                    theshold strategy type.
+                                                  type: string
+                                                value:
+                                                  description: (String)
+                                                  type: string
+                                              type: object
+                                            type: array
+                                        type: object
+                                      type: array
+                                    type:
+                                      description: (String) Defines apply theshold
+                                        strategy type.
+                                      type: string
+                                  type: object
+                                type: array
+                              minReplicas:
+                                description: |-
+                                  (Number) Minimum number of replicas, from 0 through 2147483647. Must be less than or equal to maxReplicas.
+                                  Minimum number of replicas, from 0 through 2147483647. Must be less than or equal to maxReplicas.
+                                type: number
+                            type: object
+                          type: array
+                        takeOwnership:
+                          description: |-
+                            (Boolean) Allows CAST AI to take ownership of eligible existing HPAs.
+                            Allows CAST AI to take ownership of eligible existing HPAs.
+                          type: boolean
+                      type: object
+                    type: array
                   id:
                     description: (String) The ID of this resource.
                     type: string
@@ -2302,7 +2793,7 @@ spec:
                             properties:
                               enabled:
                                 description: |-
-                                  (Boolean) Defines if predictive scaling is enabled for resource.
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
                                   Defines if predictive scaling is enabled for resource.
                                 type: boolean
                             type: object
@@ -2345,9 +2836,7 @@ spec:
                       properties:
                         periodSeconds:
                           description: |-
-                            (Number) Defines the duration (in seconds) during which elevated resource usage is expected at startup.
-                            When set, recommendations will be adjusted to disregard resource spikes within this period.
-                            If not specified, the workload will receive standard recommendations without startup considerations.
+                            (Number)
                             Defines the duration (in seconds) during which elevated resource usage is expected at startup.
                             When set, recommendations will be adjusted to disregard resource spikes within this period.
                             If not specified, the workload will receive standard recommendations without startup considerations.
@@ -2360,7 +2849,7 @@ spec:
                             properties:
                               enabled:
                                 description: |-
-                                  (Boolean) Defines if predictive scaling is enabled for resource.
+                                  (Boolean) Opts the workload into infinite memory scaling detection. When false, the detector skips this workload. Defaults to true.
                                   Defines whether two-phase recommendations are enabled during startup.
                                 type: boolean
                               requestsOnStartup:
