@@ -9,6 +9,9 @@ func Configure(p *config.Provider) {
 	p.AddResourceConfigurator("castai_node_configuration", func(r *config.Resource) {
 		r.ShortGroup = ""
 		r.Kind = "NodeConfiguration"
+		if r.MetaResource != nil {
+			delete(r.MetaResource.ArgumentDocs, "enable_private_nodes")
+		}
 		r.References = config.References{
 			"cluster_id": {
 				Type: "github.com/crossplane-contrib/crossplane-provider-castai/apis/castai/v1alpha1.EksClusterId",

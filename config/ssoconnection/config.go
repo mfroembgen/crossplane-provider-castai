@@ -9,5 +9,8 @@ func Configure(p *config.Provider) {
 	p.AddResourceConfigurator("castai_sso_connection", func(r *config.Resource) {
 		r.ShortGroup = ""
 		r.Kind = "SSOConnection"
+		r.LateInitializer = config.LateInitializer{
+			IgnoredFields: []string{"block_invitations", "default_role_id"},
+		}
 	})
 }

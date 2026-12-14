@@ -9,6 +9,9 @@ func Configure(p *config.Provider) {
 	p.AddResourceConfigurator("castai_autoscaler_policies", func(r *config.Resource) {
 		r.ShortGroup = ""
 		r.Kind = "AutoScalerPolicies"
+		r.LateInitializer = config.LateInitializer{
+			IgnoredFields: []string{"soft_zonal_topology_spreading_enabled"},
+		}
 		r.References = config.References{
 			"cluster_id": {
 				Type: "github.com/crossplane-contrib/crossplane-provider-castai/apis/castai/v1alpha1.EksClusterId",
