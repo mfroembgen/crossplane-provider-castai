@@ -10,10 +10,10 @@ This fork preserves native HPA settings and embeds the matching
 
 ## Getting Started
 
-Install the provider by using the following command after changing the image tag
-to the [latest release](https://github.com/mfroembgen/crossplane-provider-castai/releases):
+Choose a [published package](https://github.com/users/mfroembgen/packages/container/crossplane-provider-castai-api-parity)
+and install it with the Upbound CLI.
 ```
-up ctp provider install ghcr.io/mfroembgen/crossplane-provider-castai-api-parity:v0.42.0
+up ctp provider install ghcr.io/mfroembgen/crossplane-provider-castai-api-parity:v0.44.0-tf-9.27.0.1
 ```
 
 Alternatively, you can use declarative installation:
@@ -24,7 +24,7 @@ kind: Provider
 metadata:
   name: crossplane-provider-castai
 spec:
-  package: ghcr.io/mfroembgen/crossplane-provider-castai-api-parity:v0.42.0
+  package: ghcr.io/mfroembgen/crossplane-provider-castai-api-parity:v0.44.0-tf-9.27.0.1
 EOF
 ```
 
@@ -52,7 +52,7 @@ kind: Provider
 metadata:
   name: crossplane-provider-castai
 spec:
-  package: ghcr.io/mfroembgen/crossplane-provider-castai-api-parity:v0.42.0
+  package: ghcr.io/mfroembgen/crossplane-provider-castai-api-parity:v0.44.0-tf-9.27.0.1
   runtimeConfigRef:
     name: debug-config
 EOF
@@ -144,10 +144,10 @@ To update the embedded [Terraform provider fork](https://github.com/mfroembgen/t
    `config/external_name.go`, create its configuration package, and register it
    in `config/provider.go` before regenerating.
 
-CI builds and checks both Linux packages without a Kubernetes deployment.
-After review, dispatch CI with `publish=true` to publish the checked packages.
-Publication refuses an existing version; keep upstream tags on upstream commits
-and record the patched source commit and package digest in the fork release.
+A push to `fork-sync/**` builds and checks both Linux packages without
+publishing them. After review, dispatch CI on `main` with `publish=true`.
+CI refuses to replace an existing version. Keep upstream tags on upstream
+commits and record the patched commit and package digest in the fork release.
 
 ## Report a Bug
 
