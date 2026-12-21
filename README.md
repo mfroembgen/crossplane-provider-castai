@@ -14,7 +14,8 @@ stays outside the fork's API.
 
 ### Install
 
-The upstream install example below does not include the native HPA patches. Use Crossplane v2 for namespaced compositions.
+Choose a [published fork package](https://github.com/users/mfroembgen/packages/container/crossplane-provider-castai-api-parity)
+and replace `<version>` with its exact tag. Use Crossplane v2 for namespaced compositions.
 Read the [upgrade checks](#upgrading-to-v100) before moving from v0.44.0.
 
 ```
@@ -24,7 +25,7 @@ kind: Provider
 metadata:
   name: crossplane-provider-castai
 spec:
-  package: xpkg.upbound.io/crossplane-contrib/crossplane-provider-castai:<version>
+  package: ghcr.io/mfroembgen/crossplane-provider-castai-api-parity:<version>
 EOF
 ```
 
@@ -95,7 +96,7 @@ kind: Provider
 metadata:
   name: crossplane-provider-castai
 spec:
-  package: xpkg.upbound.io/crossplane-contrib/crossplane-provider-castai:<version>
+  package: ghcr.io/mfroembgen/crossplane-provider-castai-api-parity:<version>
   runtimeConfigRef:
     name: debug-config
 EOF
@@ -229,6 +230,11 @@ make build
    ```
 
 Run `make vendor vendor.check reviewable` and confirm a second generation is clean.
+
+A push to `fork-sync/**` verifies Linux amd64 and arm64 packages without
+publishing. Only an explicit CI dispatch on the fork's `main` with
+`publish=true` publishes to GHCR. CI refuses to replace an existing version.
+Keep upstream tags on their original commits.
 
 ## Report a Bug
 
