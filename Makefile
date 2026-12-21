@@ -4,16 +4,15 @@
 PROJECT_NAME ?= crossplane-provider-castai
 PROJECT_REPO ?= github.com/crossplane-contrib/$(PROJECT_NAME)
 
-# The CAST AI Terraform provider is compiled into the provider binary, see
-# go.mod.tfprovider below. The Terraform CLI is used only by `make generate`,
+# The CAST AI Terraform provider is compiled into the provider binary.
+# The Terraform CLI is used only by `make generate`,
 # to dump the provider schema. The image ships neither of them as a binary.
 export TERRAFORM_VERSION ?= 1.5.7
 
 export TERRAFORM_PROVIDER_SOURCE ?= castai/castai
-export TERRAFORM_PROVIDER_REPO ?= https://github.com/castai/terraform-provider-castai
-export TERRAFORM_PROVIDER_VERSION ?= 9.25.0
+export TERRAFORM_PROVIDER_VERSION ?= 9.29.0
 export TERRAFORM_PROVIDER_GO_MODULE ?= github.com/castai/terraform-provider-castai
-export TERRAFORM_DOCS_PATH ?= docs/resources
+TERRAFORM_PROVIDER_DIR = $(shell $(GO) list -m -f '{{.Dir}}' $(TERRAFORM_PROVIDER_GO_MODULE))
 
 
 PLATFORMS ?= linux_amd64 linux_arm64
@@ -105,6 +104,7 @@ build.init: $(UP)
 TERRAFORM := $(TOOLS_HOST_DIR)/terraform-$(TERRAFORM_VERSION)
 TERRAFORM_WORKDIR := $(WORK_DIR)/terraform
 TERRAFORM_PROVIDER_SCHEMA := config/schema.json
+TERRAFORM_PROVIDER_MIRROR := $(WORK_DIR)/provider-mirror/registry.terraform.io/$(TERRAFORM_PROVIDER_SOURCE)/$(TERRAFORM_PROVIDER_VERSION)/$(SAFEHOST_PLATFORM)
 
 $(TERRAFORM):
 	@$(INFO) installing terraform $(HOSTOS)-$(HOSTARCH)
@@ -115,42 +115,23 @@ $(TERRAFORM):
 	@rm -fr $(TOOLS_HOST_DIR)/tmp-terraform
 	@$(OK) installing terraform $(HOSTOS)-$(HOSTARCH)
 
-$(TERRAFORM_PROVIDER_SCHEMA): $(TERRAFORM)
+$(TERRAFORM_PROVIDER_SCHEMA): $(TERRAFORM) go.modules.download
 	@$(INFO) generating provider schema for $(TERRAFORM_PROVIDER_SOURCE) $(TERRAFORM_PROVIDER_VERSION)
-	@mkdir -p $(TERRAFORM_WORKDIR)
+	@mkdir -p $(TERRAFORM_WORKDIR) $(TERRAFORM_PROVIDER_MIRROR)
+	@CGO_ENABLED=0 GOOS=$(HOSTOS) GOARCH=$(SAFEHOSTARCH) $(GO) -C "$(TERRAFORM_PROVIDER_DIR)" build -mod=readonly -trimpath -o $(TERRAFORM_PROVIDER_MIRROR)/terraform-provider-castai_v$(TERRAFORM_PROVIDER_VERSION) .
+	@printf 'provider_installation {\n  filesystem_mirror {\n    path = "$(WORK_DIR)/provider-mirror"\n  }\n}\n' > $(TERRAFORM_WORKDIR)/terraformrc.hcl
 	@echo '{"terraform":[{"required_providers":[{"provider":{"source":"'"$(TERRAFORM_PROVIDER_SOURCE)"'","version":"'"$(TERRAFORM_PROVIDER_VERSION)"'"}}],"required_version":"'"$(TERRAFORM_VERSION)"'"}]}' > $(TERRAFORM_WORKDIR)/main.tf.json
-	@$(TERRAFORM) -chdir=$(TERRAFORM_WORKDIR) init -upgrade > $(TERRAFORM_WORKDIR)/terraform-logs.txt 2>&1
-	@$(TERRAFORM) -chdir=$(TERRAFORM_WORKDIR) providers schema -json=true > $(TERRAFORM_PROVIDER_SCHEMA) 2>> $(TERRAFORM_WORKDIR)/terraform-logs.txt
+	@rm -f $(TERRAFORM_WORKDIR)/.terraform.lock.hcl
+	@TF_CLI_CONFIG_FILE=$(TERRAFORM_WORKDIR)/terraformrc.hcl $(TERRAFORM) -chdir=$(TERRAFORM_WORKDIR) init -upgrade > $(TERRAFORM_WORKDIR)/terraform-logs.txt 2>&1
+	@TF_CLI_CONFIG_FILE=$(TERRAFORM_WORKDIR)/terraformrc.hcl $(TERRAFORM) -chdir=$(TERRAFORM_WORKDIR) providers schema -json=true > $(TERRAFORM_WORKDIR)/schema.json 2>> $(TERRAFORM_WORKDIR)/terraform-logs.txt
+	@python3 hack/transform-schema.py $(TERRAFORM_WORKDIR)/schema.json
+	@mv $(TERRAFORM_WORKDIR)/schema.json $(TERRAFORM_PROVIDER_SCHEMA)
 	@$(OK) generating provider schema for $(TERRAFORM_PROVIDER_SOURCE) $(TERRAFORM_PROVIDER_VERSION)
 
-pull-docs:
-	@if [ ! -d "$(WORK_DIR)/$(TERRAFORM_PROVIDER_SOURCE)" ]; then \
-  		mkdir -p "$(WORK_DIR)/$(TERRAFORM_PROVIDER_SOURCE)" && \
-		git clone -c advice.detachedHead=false --depth 1 --filter=blob:none --branch "v$(TERRAFORM_PROVIDER_VERSION)" --sparse "$(TERRAFORM_PROVIDER_REPO)" "$(WORK_DIR)/$(TERRAFORM_PROVIDER_SOURCE)"; \
-	fi
-	@git -C "$(WORK_DIR)/$(TERRAFORM_PROVIDER_SOURCE)" sparse-checkout set "$(TERRAFORM_DOCS_PATH)"
+go.generate: export TERRAFORM_DOCS_PATH = $(TERRAFORM_PROVIDER_DIR)/docs/resources
+generate.init: $(TERRAFORM_PROVIDER_SCHEMA)
 
-# The CAST AI Terraform provider's module path has no /v9 suffix, so Go cannot
-# select a release by its tag and go.mod pins the commit the tag points to.
-# This keeps that pin in step with TERRAFORM_PROVIDER_VERSION, so bumping the
-# variable and running `make generate` is all a provider bump takes.
-go.mod.tfprovider:
-	@$(INFO) pinning $(TERRAFORM_PROVIDER_GO_MODULE) to v$(TERRAFORM_PROVIDER_VERSION)
-	@commit=$$(git ls-remote "$(TERRAFORM_PROVIDER_REPO)" "refs/tags/v$(TERRAFORM_PROVIDER_VERSION)" "refs/tags/v$(TERRAFORM_PROVIDER_VERSION)^{}" | tail -n 1 | cut -f 1); \
-	if [ -z "$$commit" ]; then \
-		echo "cannot find the tag v$(TERRAFORM_PROVIDER_VERSION) in $(TERRAFORM_PROVIDER_REPO)"; exit 1; \
-	fi; \
-	if ! grep -q "$(TERRAFORM_PROVIDER_GO_MODULE) v.*-$$(echo $$commit | cut -c 1-12)$$" go.mod; then \
-		go get "$(TERRAFORM_PROVIDER_GO_MODULE)@$$commit" || exit 1; \
-	fi
-	@$(OK) pinning $(TERRAFORM_PROVIDER_GO_MODULE) to v$(TERRAFORM_PROVIDER_VERSION)
-
-generate.init: go.mod.tfprovider $(TERRAFORM_PROVIDER_SCHEMA) pull-docs
-	@$(INFO) transforming nested_type attributes into blocks
-	@python3 hack/transform-schema.py $(TERRAFORM_PROVIDER_SCHEMA)
-	@$(OK) schema transformation complete
-
-.PHONY: $(TERRAFORM_PROVIDER_SCHEMA) pull-docs go.mod.tfprovider
+.PHONY: $(TERRAFORM_PROVIDER_SCHEMA)
 # ====================================================================================
 # Targets
 

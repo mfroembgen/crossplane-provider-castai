@@ -265,6 +265,7 @@ func GetProvider(generation bool) *ujconfig.Provider {
 		configure(pc)
 	}
 
+	configureFork(pc, generation)
 	pc.ConfigureResources()
 	return pc
 }
@@ -329,6 +330,7 @@ func GetProviderNamespaced(generation bool) *ujconfig.Provider {
 		configure(pc)
 	}
 
+	configureFork(pc, generation)
 	pc.ConfigureResources()
 	return pc
 }

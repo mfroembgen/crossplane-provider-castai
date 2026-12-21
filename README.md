@@ -5,20 +5,18 @@ is built using [Upjet](https://github.com/crossplane/upjet) code
 generation tools and exposes XRM-conformant managed resources for the
 CastAI API.
 
+This fork preserves native HPA settings in both ScalingPolicy API groups.
+It embeds [Terraform provider 9.29.0 with the native HPA patches](https://github.com/mfroembgen/terraform-provider-castai/commit/2e6aff364dfe2d9e275308a226b9e06d6732e262).
+Both scopes expose the same 44 resources. Enterprise child organization management
+stays outside the fork's API.
+
 ## Getting Started
-
-### Which version to install
-
-| Provider version | Crossplane | Notes |
-|---|---|---|
-| v1.0.0-rc.1 | v2 | Release candidate for v1.0.0. Has cluster-scoped and namespaced kinds. |
-| v0.44.0 | v1 | Latest stable release, and the last one for Crossplane v1. It gets no further releases, and no security fixes once v1.0.0 is out. |
-
-Versions are listed on the [releases page](https://github.com/crossplane-contrib/crossplane-provider-castai/releases).
 
 ### Install
 
-Replace `<version>` with the version you chose above:
+The upstream install example below does not include the native HPA patches. Use Crossplane v2 for namespaced compositions.
+Read the [upgrade checks](#upgrading-to-v100) before moving from v0.44.0.
+
 ```
 cat <<EOF | kubectl apply -f -
 apiVersion: pkg.crossplane.io/v1
@@ -103,7 +101,57 @@ spec:
 EOF
 ```
 
-You can see the API reference [here](https://doc.crds.dev/github.com/crossplane-contrib/crossplane-provider-castai).
+See the [cluster](package/crds/castai.upbound.io_scalingpolicies.yaml) and
+[namespaced](package/crds/castai.m.upbound.io_scalingpolicies.yaml) ScalingPolicy CRDs.
+
+## Upgrading to v1.0.0
+
+Follow the [upstream migration checklist](https://github.com/crossplane-contrib/crossplane-provider-castai/releases/tag/v1.0.0#before-you-upgrade)
+on a non-production control plane first. Check removed flags, external secret
+stores, EdgeLocation credentials, RBAC for both groups and the permissions of
+anyone who can use a ClusterProviderConfig. The embedded provider skips the
+Terraform CLI validation step. Check new specs against the fork's schema and
+monitor repeated API writes. Replace readiness checks that use `AsyncOperation`.
+
+This fork uses `VIRTUALNODE` and `NATIVE` for OmniCluster provisioning mode.
+Both ServiceAccountKey kinds keep the token in connection details. When moving
+from a package that still exposes tokens in status, follow the steps below.
+
+Before upgrading, verify that each `ServiceAccountKey` token has a secure copy
+outside `status.atProvider.token`. Rotate any key that lacks one. The upgrade
+removes this field and a rollback cannot recover the token. CAST AI returns it
+only at creation. For new keys, set `spec.writeConnectionSecretToRef` and read
+`attribute.token` in the connection Secret.
+
+When moving from upstream, add the owning `organizationId` to
+`spec.forProvider` or `spec.initProvider` in your `SSOConnection` manifests.
+Both scopes require it when management policies include `*`, `Create` or
+`Update`. Restrict read access to these resources in both API groups.
+Their status retains the DNS verification records across restarts.
+
+Review `blockInvitations` and `defaultRoleId` in existing `SSOConnection` specs.
+Earlier builds could copy observed values into the spec. This build leaves
+omitted fields unmanaged and keeps any values already present. The invitation
+setting applies to the whole organization.
+
+When adopting a `ScalingPolicy`, omit `hpaSettings` to leave the live HPA
+unmanaged. If you remove previously tracked HPA settings, late initialization
+can restore them. A configured HPA requires `minReplicas` of at least 1 and
+`RESOURCE` metrics with positive whole-number `UTILIZATION` targets.
+
+To keep infinite memory scaling detection off, set `enabled: false` under
+`spec.forProvider.anomalyDetection[0].infiniteMemoryScaling[0]`. If you keep
+`anomalyDetection` and omit `infiniteMemoryScaling`, this build preserves an
+observed `false`. The Terraform v9.27.0 build could turn detection back on.
+Omitting all of `anomalyDetection` does not guarantee detection stays off.
+
+For GKE `NodeConfiguration`, omitting `secureBoot` or `enablePrivateNodes`
+inherits the node pool setting. Explicit `false` disables Secure Boot or requests
+an external IP, respectively. Terraform does not plan an update when the only
+change is between omission and `false`. When adopting a resource without a
+`gke` block in the spec, Crossplane can copy observed `true` values into the
+block and skip `false` values. Check the resulting spec and the effective
+settings in CAST AI.
 
 ## Developing
 
@@ -117,7 +165,7 @@ Run code-generation pipeline:
 make generate
 ```
 
-The [CAST AI Terraform provider](https://github.com/castai/terraform-provider-castai)
+The [CAST AI Terraform provider fork](https://github.com/mfroembgen/terraform-provider-castai)
 is a Go dependency of this provider (see `go.mod`). It is compiled into the
 provider binary and Upjet calls its resource functions in process, so the
 provider image contains no Terraform CLI and no Terraform provider plugin. The
@@ -135,7 +183,7 @@ Run against a Kubernetes cluster:
 make run
 ```
 
-Build, push, and install:
+Build packages:
 
 ```console
 make all
@@ -149,43 +197,20 @@ make build
 
 ### Updating to a New Terraform Provider Version
 
-To regenerate the Crossplane provider against a new version of the
-[Terraform CAST AI provider](https://github.com/castai/terraform-provider-castai):
+1. Set `TERRAFORM_PROVIDER_VERSION` in the Makefile to the underlying Terraform
+   release. Resolve the patched commit with
+   `go mod download -json github.com/mfroembgen/terraform-provider-castai@<commit>`.
+   Confirm the full commit hash and use the returned version for the replacement
+   in `go.mod`. Run `go mod tidy`.
+2. Follow [the development setup](CONTRIBUTING.md#setup) and run `make generate`.
+   The schema plugin, documentation and compiled provider use the same Go module.
+   Upjet v2 does not parse `omitzero` markers, so the generator restores the
+   scale-down window tag before generating CRDs. This keeps an observed zero
+   distinct from an omitted window, which defaults to 300 seconds.
+3. Review any new resources before exposing them. Check for new required fields,
+   replacement behavior, defaults and secret handling.
 
-1. **Update the version in the `Makefile`**:
-
-   ```makefile
-   export TERRAFORM_PROVIDER_VERSION ?= <NEW_VERSION>        # e.g. 9.22.0
-   ```
-
-2. **Initialize submodules** (first time only):
-
-   ```console
-   make submodules
-   ```
-
-3. **Regenerate**:
-
-   ```console
-   rm -rf .work/castai/castai
-   make generate
-   ```
-
-   Delete `.work/castai/castai` first, as shown. The Makefile clones the
-   upstream docs only when that directory is missing, so a clone left over
-   from another version would otherwise be reused.
-
-   This pins the `github.com/castai/terraform-provider-castai` Go module to
-   the commit of the new release tag (`make go.mod.tfprovider`), runs
-   `terraform providers schema` to produce `config/schema.json`, clones the
-   upstream docs, runs `hack/transform-schema.py`, and then runs the Upjet
-   code-generation pipeline and regenerates deepcopy helpers, CRDs, and other
-   artifacts for both scopes.
-
-   The module is pinned to a commit because its module path has no `/v9`
-   suffix, so Go cannot select the release by its tag.
-
-4. **If the new version introduces new Terraform resources**, you also need to:
+4. Follow these steps to add a supported resource.
    - Add an external name entry in `config/external_name.go`.
    - Create a resource config package under `config/cluster/<resource>/config.go`
      and a copy under `config/namespaced/<resource>/config.go`. Reference types
@@ -203,7 +228,8 @@ To regenerate the Crossplane provider against a new version of the
    go build ./...
    ```
 
+Run `make vendor vendor.check reviewable` and confirm a second generation is clean.
+
 ## Report a Bug
 
-For filing bugs, suggesting improvements, or requesting new features, please
-open an [issue](https://github.com/crossplane-contrib/crossplane-provider-castai/issues).
+Report fork-specific problems in the [fork repository](https://github.com/mfroembgen/crossplane-provider-castai).

@@ -10,6 +10,15 @@ import (
 	ujconfig "github.com/crossplane/upjet/v2/pkg/config"
 )
 
+func providerConfigurations() map[string]func() *ujconfig.Provider {
+	return map[string]func() *ujconfig.Provider{
+		"ClusterRuntime":       func() *ujconfig.Provider { return GetProvider(false) },
+		"ClusterGeneration":    func() *ujconfig.Provider { return GetProvider(true) },
+		"NamespacedRuntime":    func() *ujconfig.Provider { return GetProviderNamespaced(false) },
+		"NamespacedGeneration": func() *ujconfig.Provider { return GetProviderNamespaced(true) },
+	}
+}
+
 // TestGetProvider builds every provider configuration the generator and the
 // provider binary use. NewProvider panics when a resource is routed to the
 // wrong Terraform plugin flavor, for example when the upstream provider moves
@@ -17,13 +26,7 @@ import (
 // frameworkResources is not updated. Building the runtime configuration here
 // catches that before the provider is deployed.
 func TestGetProvider(t *testing.T) {
-	cases := map[string]func() *ujconfig.Provider{
-		"ClusterRuntime":       func() *ujconfig.Provider { return GetProvider(false) },
-		"ClusterGeneration":    func() *ujconfig.Provider { return GetProvider(true) },
-		"NamespacedRuntime":    func() *ujconfig.Provider { return GetProviderNamespaced(false) },
-		"NamespacedGeneration": func() *ujconfig.Provider { return GetProviderNamespaced(true) },
-	}
-	for name, get := range cases {
+	for name, get := range providerConfigurations() {
 		t.Run(name, func(t *testing.T) {
 			p := get()
 			if got, want := len(p.Resources), len(ExternalNameConfigs); got != want {
@@ -50,18 +53,9 @@ func TestGetProvider(t *testing.T) {
 // configurations of both scopes. The hooks have tests of their own, but those
 // call them directly and would still pass with a hook left unregistered.
 func TestHooksAreWired(t *testing.T) {
-	cases := map[string]struct {
-		get                      func() *ujconfig.Provider
-		serviceAccountKeySecrets bool
-	}{
-		"ClusterRuntime":       {get: func() *ujconfig.Provider { return GetProvider(false) }},
-		"ClusterGeneration":    {get: func() *ujconfig.Provider { return GetProvider(true) }},
-		"NamespacedRuntime":    {get: func() *ujconfig.Provider { return GetProviderNamespaced(false) }, serviceAccountKeySecrets: true},
-		"NamespacedGeneration": {get: func() *ujconfig.Provider { return GetProviderNamespaced(true) }, serviceAccountKeySecrets: true},
-	}
-	for name, tc := range cases {
+	for name, get := range providerConfigurations() {
 		t.Run(name, func(t *testing.T) {
-			p := tc.get()
+			p := get()
 			if p.Resources["castai_edge_location"].TerraformConfigurationInjector == nil {
 				t.Error("castai_edge_location: the write-only credentials check is not registered")
 			}
@@ -77,10 +71,8 @@ func TestHooksAreWired(t *testing.T) {
 					t.Errorf("%s: the external name initializer is not registered", name)
 				}
 			}
-			// The cluster-scoped kind keeps the token in its status, see
-			// config/namespaced/serviceaccountkey.
-			if got := p.Resources["castai_service_account_key"].TerraformResource.Schema["token"].Sensitive; got != tc.serviceAccountKeySecrets {
-				t.Errorf("castai_service_account_key: token sensitive=%t, want %t", got, tc.serviceAccountKeySecrets)
+			if !p.Resources["castai_service_account_key"].TerraformResource.Schema["token"].Sensitive {
+				t.Error("castai_service_account_key: token must be sensitive")
 			}
 		})
 	}

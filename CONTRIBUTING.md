@@ -22,8 +22,8 @@ Use the Go version in `.tool-versions`, which matches `GO_VERSION` in `.github/w
 
 ## How the code is laid out
 
-- The CAST AI Terraform provider is compiled in as a Go library. Its version is `TERRAFORM_PROVIDER_VERSION` in the `Makefile`.
-- Every resource exists twice: cluster-scoped (`castai.upbound.io`) and namespaced (`castai.m.upbound.io`). Hand-written configuration lives in `config/cluster/<resource>` and `config/namespaced/<resource>`. Change both.
+- The CAST AI Terraform provider is compiled in as a Go library. The fork commit is pinned by the replacement in `go.mod`. The Makefile reports its Terraform release.
+- Every resource exists twice: cluster-scoped (`castai.upbound.io`) and namespaced (`castai.m.upbound.io`). Hand-written configuration lives in `config/cluster/<resource>` and `config/namespaced/<resource>`. Change both. Shared fork settings live in `config/fork.go`.
 - Files starting with `zz_`, and everything in `package/crds` and `examples-generated`, are generated. Do not edit them by hand. Run `make generate` instead.
 
 ## Before opening a pull request
@@ -48,8 +48,6 @@ Add or update tests for any change to `config/`.
 ## Updating the Terraform provider
 
 Follow [Updating to a New Terraform Provider Version](README.md#updating-to-a-new-terraform-provider-version) in the README.
-
-Delete `.work/castai/castai` before running `make generate`. The Makefile clones the upstream docs only when that directory is missing, so descriptions and examples otherwise come from whichever version was cloned first.
 
 Beyond a successful build, check:
 

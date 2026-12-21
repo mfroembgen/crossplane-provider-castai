@@ -30,6 +30,11 @@ func TestEveryTerraformResourceIsConfigured(t *testing.T) {
 		t.Fatal("config/schema.json has no resources")
 	}
 
+	const excluded = "castai_enterprise_child_organization"
+	if _, ok := upstream[excluded]; !ok {
+		t.Fatalf("%s is no longer in the Terraform provider, remove the exclusion", excluded)
+	}
+	delete(upstream, excluded)
 	for name := range upstream {
 		if _, ok := ExternalNameConfigs[name]; !ok {
 			t.Errorf("%s is in the Terraform provider but not in ExternalNameConfigs, so it is not generated", name)
@@ -37,7 +42,7 @@ func TestEveryTerraformResourceIsConfigured(t *testing.T) {
 	}
 	for name := range ExternalNameConfigs {
 		if _, ok := upstream[name]; !ok {
-			t.Errorf("%s is in ExternalNameConfigs but no longer in the Terraform provider", name)
+			t.Errorf("%s is in ExternalNameConfigs but outside the supported Terraform resources", name)
 		}
 	}
 }

@@ -168,3 +168,5 @@ require (
 	sigs.k8s.io/randfill v1.0.0 // indirect
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
 )
+
+replace github.com/castai/terraform-provider-castai => github.com/mfroembgen/terraform-provider-castai v0.0.0-20261214211203-2e6aff364dfe
